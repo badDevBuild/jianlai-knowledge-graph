@@ -86,7 +86,11 @@ def init_db(db_path: Optional[str] = None):
         ''')
         cols = {row[1] for row in cursor.execute("PRAGMA table_info(submissions)").fetchall()}
         if "entry_type" not in cols:
-            cursor.execute("ALTER TABLE submissions ADD COLUMN entry_type TEXT DEFAULT ''")
+            try:
+                cursor.execute("ALTER TABLE submissions ADD COLUMN entry_type TEXT DEFAULT ''")
+            except sqlite3.OperationalError as e:
+                if "duplicate column name" not in str(e).lower():
+                    raise
         conn.commit()
     finally:
         conn.close()

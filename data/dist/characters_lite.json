@@ -2642,15 +2642,28 @@
     "name": "李定",
     "avatar": "",
     "factions": [
+      "皑皑洲",
       "剑气长城"
     ],
-    "bio_summary": "在提供的《剑来》全书及最新章节相关来\n源中，未找到名为‘李定’的人物信息。书\n中姓李的知名人物包括李...",
-    "tags": [],
-    "cultivation": "未知",
+    "bio_summary": "皑皑洲玉璞境剑仙，风采卓绝。剑气长城大战期间驰援城头，与挚友张稍结伴御敌。城头决战之际，李定与张稍背...",
+    "tags": [
+      "剑修",
+      "玉璞境",
+      "剑仙",
+      "皑皑洲",
+      "慷慨赴死"
+    ],
+    "cultivation": "玉璞境",
     "relationCount": 1,
-    "quotes": [],
+    "quotes": [
+      {
+        "content": "巧了，我亦是皑皑洲剑修。",
+        "context": "与挚友张稍背对背登山赴死迎战蛮荒王座时，七窍绽放剑光会心一笑所言。",
+        "chapter": "剑气长城大战"
+      }
+    ],
     "aliases": [],
-    "quotes_count": 0,
+    "quotes_count": 1,
     "aliases_count": 0
   },
   "何崖": {
@@ -2993,6 +3006,11 @@
         "content": "需知读书百遍，其义自见。若是能读书破万卷，更是下笔如有神。",
         "context": "齐先生临别前赠书给宋集薪时的教诲。",
         "chapter": "第6章 下签"
+      },
+      {
+        "content": "要是六十年前的我，出去之后第一件事情，就是一脚踏平正阳山！",
+        "context": "骊珠洞天中脚踩正阳山搬山老猿时的霸气讥笑。",
+        "chapter": "第63章"
       }
     ],
     "aliases": [
@@ -3003,7 +3021,7 @@
       "小师弟",
       "读书人"
     ],
-    "quotes_count": 41,
+    "quotes_count": 42,
     "aliases_count": 6
   },
   "朱枚": {
@@ -10041,7 +10059,7 @@
       "曹曦后人",
       "青萍剑宗供奉"
     ],
-    "cultivation": "元婴境",
+    "cultivation": "飞升境",
     "relationCount": 10,
     "quotes": [
       {
@@ -12234,7 +12252,7 @@
       "二掌柜",
       "包袱斋"
     ],
-    "cultivation": "神到境（止境）/飞升境",
+    "cultivation": "武神境/飞升境",
     "relationCount": 687,
     "quotes": [
       {
@@ -28946,7 +28964,7 @@
       "武神胚子",
       "裴杯弟子"
     ],
-    "cultivation": "止境",
+    "cultivation": "武神境",
     "relationCount": 15,
     "quotes": [
       {
@@ -30312,7 +30330,7 @@
       "陈平安好友",
       "战死"
     ],
-    "cultivation": "元婴境",
+    "cultivation": "玉璞境",
     "relationCount": 2,
     "quotes": [
       {
@@ -30479,7 +30497,7 @@
       "天然呆",
       "深不可测"
     ],
-    "cultivation": "火神/仙人境/飞升境战力",
+    "cultivation": "远古至高神灵·火神/仙人境/飞升境战力",
     "relationCount": 23,
     "quotes": [
       {
@@ -33800,7 +33818,7 @@
       "宋兰樵之师",
       "高嵩师妹"
     ],
-    "cultivation": "未知",
+    "cultivation": "金丹境",
     "relationCount": 3,
     "quotes": [],
     "aliases": [
@@ -36150,7 +36168,8 @@
       "飞升境",
       "十四境",
       "天才",
-      "纯粹剑修"
+      "纯粹剑修",
+      "五彩天下第一人"
     ],
     "cultivation": "纯粹剑修",
     "relationCount": 52,
