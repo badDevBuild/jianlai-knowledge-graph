@@ -1,18 +1,14 @@
 # TODOS
 
-## P2 — 重要但不紧急
+## 已完成（近期收口）
 
-### 为数据工具函数补充单元测试
-- **What**: 为 normalizers (character_merger, cultivation_normalizer 等) 和 build_knowledge_base.py 补充 pytest 单元测试
-- **Why**: 零测试是最大的技术债务。数据管道修改后无法验证正确性，只能靠人工检查
-- **Effort**: M (human: ~1周 / CC: ~30分钟)
-- **Depends on**: 无
+### [已完成] 为数据工具函数补充单元测试
+- **What**: 新增 `tests/test_ugc_and_normalizers.py`，覆盖 `character_merger.py`、`relation_normalizer.py`、UGC 接口（含 `submit_text` / `upload_image` / `my_submissions`）及 `review_ugc.py` 审核保护逻辑，通过 `python3 -m pytest` 运行。
+- **Why**: 消除数据管道与 UGC 服务端零测试技术债务。
 
-### 卡片生成器通用化重构
-- **What**: 从 cardGenerator.ts 和 quoteCardGenerator.ts 提取 generateEntityCard 通用函数
-- **Why**: 新增法宝/势力/对比卡片后会有 5 个生成器，代码重复度高。通用化后新增卡片类型只需传参
-- **Effort**: S (human: ~2天 / CC: ~15分钟)
-- **Depends on**: 完成分享卡片全覆盖 (#4) 后再重构
+### [已完成] 卡片生成器通用化重构
+- **What**: 将 `cardGenerator.ts` 与 `quoteCardGenerator.ts` 重构并统一复用 `taro-app/src/utils/cardUtils.ts`（与法宝/势力/对比卡片生成器保持同一公共工具层），并新增 `taro-app/tests/core.test.ts`（`npm test`）。
+- **Why**: 消除 5 个卡片生成器间的重复 Canvas 绘制与文本排版逻辑。
 
 ## P3 — 可延后
 

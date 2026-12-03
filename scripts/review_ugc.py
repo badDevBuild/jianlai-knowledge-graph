@@ -1,10 +1,12 @@
 import sqlite3
 import os
+import sys
 import json
 import shutil
 import urllib.request
 import subprocess
 from pathlib import Path
+from typing import Optional
 from openai import OpenAI
 
 # ======= API及同步配置 =======
@@ -282,6 +284,11 @@ def apply_text_update(entry_name, field, content, suggestion_type):
         return False
 
 
+def should_replace_avatar(field: Optional[str]) -> bool:
+    """仅当提交字段明确为 avatar 或 image 时才允许替换人物头像。"""
+    return (field or "").strip().lower() in ("avatar", "image")
+
+
 def deploy_built_data(approved_entries: set):
     build_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'dist')
     if not os.path.exists(build_dir):
@@ -293,7 +300,7 @@ def deploy_built_data(approved_entries: set):
     # 需要上传的核心全局索引文件
     global_files = ["characters_lite.json", "quotes.json", "relations.json", "characters_top.json",
                      "locations.json", "factions.json", "items_lite.json", "items.json",
-                     "search_index.json", "timeline.json"]
+                     "search_index.json", "timeline.json", "graph_layout.json", "manifest.json"]
     
     files_to_upload = []
     
@@ -395,7 +402,10 @@ def main():
                 # 应用更新 (先处理图片——更易失败，避免文字已写入但图片失败导致脏数据)
                 success = True
                 if sub['image_path']:
-                    success = apply_image_update(sub['entry_name'], sub['image_path'], local_preview_path)
+                    if should_replace_avatar(sub.get('field')):
+                        success = apply_image_update(sub['entry_name'], sub['image_path'], local_preview_path)
+                    else:
+                        print("📎 附件为文字纠错佐证截图，不覆盖人物头像。")
                 if success and sub['content']:
                     field_key = sub.get('field') or 'ugc_notes'
                     if field_key == '通用': field_key = 'ugc_notes'
@@ -429,8 +439,10 @@ def main():
     if approved_count > 0:
         print("正在本地触发自动化构建以生成最新轻量数据缓存文件...")
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        subprocess.run(["python", "scripts/build_frontend_data.py"], cwd=root_dir)
-        subprocess.run(["python", "generate_top_characters.py"], cwd=root_dir)
+        subprocess.run([sys.executable, "scripts/build_frontend_data.py"], cwd=root_dir, check=True)
+        subprocess.run([sys.executable, "generate_top_characters.py"], cwd=root_dir, check=True)
+        subprocess.run([sys.executable, "scripts/build_graph_layout.py"], cwd=root_dir, check=True)
+        subprocess.run([sys.executable, "scripts/build_manifest.py"], cwd=root_dir, check=True)
         print("构建完成！")
         deploy_built_data(approved_entries)
 

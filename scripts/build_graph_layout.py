@@ -450,6 +450,15 @@ def main():
     print(f"跨势力关系线: {len(faction_edges)}")
     print(f"{'=' * 60}")
 
+    try:
+        try:
+            from scripts.build_manifest import build_manifest
+        except ImportError:
+            from build_manifest import build_manifest
+        build_manifest(DIST_DIR)
+    except Exception as e:
+        print(f"Warning: failed to update manifest.json: {e}")
+
 
 if __name__ == "__main__":
     main()

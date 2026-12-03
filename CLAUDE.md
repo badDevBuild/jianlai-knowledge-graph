@@ -54,13 +54,16 @@ data/
 docs/                          # 项目文档 (有索引 docs/README.md)
 openspec/                      # 架构规范和变更提案
 scripts/
-  ├── review_ugc.py            # 生产: UGC 审核
+  ├── review_ugc.py            # 生产: UGC 审核 (仅 avatar/image 字段换头像)
   ├── build_frontend_data.py   # 生产: 前端数据打包 (含 quote_tags 合并)
   ├── build_graph_layout.py    # 生产: 关系图谱布局预计算
+  ├── build_manifest.py        # 生产: 生成 dist/manifest.json 版本与统计摘要
   ├── classify_quotes.py       # 生产: 金句情感分类 (Gemini 批量)
-  ├── api_ugc.py               # 生产: UGC API
+  ├── enrich_faction_locations.py # 生产: 势力地点富化
+  ├── api_ugc.py               # 生产: UGC API (含 /my_submissions 进度查询)
   ├── ugc_data/                # UGC 本地数据
-  └── archive/                 # 45+ 已完成的一次性脚本
+  └── archive/                 # 已完成的一次性脚本
+tests/                         # Python 单元测试 (pytest)
 taro-app/                      # Taro 微信小程序 (gitignored)
 ```
 
@@ -81,11 +84,17 @@ python generate_top_characters.py
 # 生成关系图谱布局 (依赖 dist/factions.json)
 python scripts/build_graph_layout.py
 
+# 生成发布摘要 (含版本号/统计/各文件 hash，以上构建脚本也会联动更新)
+python scripts/build_manifest.py
+
 # 金句情感分类 (幂等，跳过已分类)
 python scripts/classify_quotes.py
 
 # UGC 审核
 python scripts/review_ugc.py
+
+# 后端单元测试
+python3 -m pytest
 ```
 
 ### 前端开发
@@ -94,6 +103,7 @@ python scripts/review_ugc.py
 # 微信小程序 (Taro 4.1.9)
 cd taro-app
 npm install
+npm test                # 运行前端单元测试 (tests/*.test.ts)
 npm run build:weapp     # 构建微信小程序
 ```
 
@@ -225,10 +235,11 @@ API_CONFIGS = [
 
 ### data/dist/ 产物清单
 
-`build_frontend_data.py`、`generate_top_characters.py` 与 `build_graph_layout.py` 生成并维护以下前端数据文件:
+`build_frontend_data.py`、`generate_top_characters.py`、`build_graph_layout.py` 与 `build_manifest.py` 生成并维护以下前端数据文件:
 
 | 文件 | 来源 | 消费者 |
 |------|------|--------|
+| `manifest.json` | `build_manifest.py` 汇总 12 个顶层 JSON | 客户端缓存轻校验 + 首页实时统计 |
 | `characters_lite.json` | profiles_v3/ 聚合 | 人物列表 (含 quotes/aliases 数组) |
 | `characters_top.json` | `generate_top_characters.py` 从 lite 提取 Top20 | 首页热门人物 + 每日金句 |
 | `chars/*.json` | profiles_v3/ 完整复制 | 人物详情页 |
@@ -242,15 +253,17 @@ API_CONFIGS = [
 | `items/*.json` | build/items/ 直接复制 | 法宝详情页 |
 | `search_index.json` | build/ 直接复制 | 全局搜索 |
 | `timeline.json` | build/ 直接复制 | 时间线 |
-| `relations.json` | taro-app/src/data/ 复制 | 关系图谱 (`graph`) |
-| `graph_layout.json` | `build_graph_layout.py` 预计算 (依赖 `dist/factions.json` + `relations.json`) | 关系图谱页 (`graph-spike`) |
+| `relations.json` | taro-app/src/data/ 复制 | 关系图谱 (`graph-spike`) |
+| `graph_layout.json` | `build_graph_layout.py` 预计算 (依赖 `dist/factions.json` + `relations.json`) | 统一关系图谱页 (`graph-spike`) |
 
 **线上静态资源托管分布** (`https://shushu.host/jianlai/` → `/var/www/jianlai/`):
 - `/var/www/jianlai/img/`: `avatars/` (UGC 定制头像)、`items/` (2,300 张法宝图标)、`bg-*.jpg` (背景图如 `bg-bamboo.jpg`、`bg-mountain.jpg`)
-- `/var/www/jianlai/data/img/`: `avatars/` (V3 人物头像库)、`maps/` (世界地图底图)
-- `/var/www/jianlai/data/`: 静态 JSON 数据产物（对应本地 `data/dist/` 顶层 JSON、`chars/`、`items/`）
+- `/var/www/jianlai/data/img/`: `avatars/` (V3 人物头像库)、`maps/` (世界地图底图，已提供 `.webp` 与原 `.png`)
+- `/var/www/jianlai/data/`: 静态 JSON 数据产物（对应本地 `data/dist/` 顶层 JSON、`manifest.json`、`chars/`、`items/`）
 
-**热更新**: `review_ugc.py` 审核通过后自动上传上述全局文件 + 变更的个体文件至 CDN。curl 上传带 `--fail` 标志校验 HTTP 状态码。
+**热更新与 UGC 闭环**:
+- `api_ugc.py` 提供 `GET /jianlai/api/ugc/my_submissions`（按 `openid` 脱敏返回本人传书状态与时间）。
+- `review_ugc.py` 仅在 `field` 为 `avatar` 或 `image` 时覆盖头像（文字纠错佐证截图不覆盖人物头像）；审核通过后依次串联运行 `build_frontend_data.py`、`generate_top_characters.py`、`build_graph_layout.py`、`build_manifest.py`，并将包含 `graph_layout.json`、`manifest.json` 在内的全局与个体文件上传至 CDN（curl 带 `--fail` 校验状态码）。
 
 ## 开发工作流
 
@@ -348,16 +361,20 @@ touch openspec/changes/your-proposal-name/tasks.md
 ### 微信小程序 (taro-app/)
 
 - **技术**: Taro 4.1.9 + React 18 + TypeScript
-- **构建命令**: `npm run build:weapp`
+- **构建与测试**: `npm test`（`taro-app/tests/*.test.ts`） / `npm run build:weapp`（主包体积约 1.1MB）
 - **开发工具**: 微信开发者工具
-- **页面数**: 18 个页面 + 4 Tab 底部导航（首页 `pages/index/index` / 关系图谱 `pages/graph-spike/index` / 地图 `pages/map/index` / 时间线 `pages/timeline/index`；另保留 `pages/graph/index` 旧版 F6 图谱页）
+- **页面数**: 18 个页面 + 4 Tab 底部导航（首页 `pages/index/index` / 关系图谱 `pages/graph-spike/index` / 地图 `pages/map/index` / 时间线 `pages/timeline/index`）
+- **统一图谱**: 已以 `graph-spike`（自研三层水墨势力图谱）作为唯一正式图谱，退役 `@antv/f6` / `@antv/f6-wx`；`pages/graph/index` 仅保留路由兼容重定向
 
 **已完成功能**（详见 `docs/taro_features.md`）：
+- `manifest.json` 缓存 hash 轻校验 + 首页动态统计
+- 卡片通用工具复用 (`utils/cardUtils.ts`)：覆盖人物/金句/法宝/势力/对比卡片生成
+- 地图页切换 `.webp` 资源加载；UGC 页面集成 `my_submissions` 个人传书进度查询
 - SEO 动态标题、人物/金句卡片分享
 - 法宝/势力卡片生成器 (`itemCardGenerator.ts`, `factionCardGenerator.ts`)
 - 人物 VS 对比页 (`pages/compare/`) + 专属底图对比卡片 (7维度: 修为/势力/功法/语录/关系/共同关系人/金句)
 - 金句情感标签筛选 (6 类: 励志/感伤/豪气/幽默/哲理/温情)
-- 全页面分享 (含 Tab 页 graph/timeline/map)
+- 全页面分享 (含 Tab 页 graph-spike/timeline/map)
 - 数据埋点 (`utils/analytics.ts`, 6 个事件)
 - 首页金句渐入动效
 

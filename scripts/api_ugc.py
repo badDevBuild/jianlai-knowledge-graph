@@ -187,6 +187,44 @@ async def upload_image(
     
     return {"message": "图片及补充资料提交成功", "id": sub_id}
 
+@app.get("/jianlai/api/ugc/my_submissions")
+async def get_my_submissions(
+    openid: str = Query(..., min_length=3, max_length=128),
+    limit: int = Query(20, ge=1, le=50),
+):
+    """查询指定设备指纹的脱敏提交进度"""
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        conn.row_factory = sqlite3.Row
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, entry_name, entry_type, suggestion_type, field, content, image_path, status, created_at
+            FROM submissions
+            WHERE openid = ?
+            ORDER BY created_at DESC, rowid DESC
+            LIMIT ?
+            """,
+            (openid, limit),
+        )
+        rows = cursor.fetchall()
+        return [
+            {
+                "id": row["id"],
+                "entry_name": row["entry_name"],
+                "entry_type": row["entry_type"] or "",
+                "suggestion_type": row["suggestion_type"],
+                "field": row["field"] or "",
+                "content": row["content"] or "",
+                "status": row["status"],
+                "has_image": bool(row["image_path"]),
+                "created_at": row["created_at"],
+            }
+            for row in rows
+        ]
+    finally:
+        conn.close()
+
 # ================= 管理员 API (C/S 架构后端) =================
 
 @app.get("/jianlai/api/ugc/admin/pending")

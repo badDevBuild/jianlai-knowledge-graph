@@ -171,6 +171,15 @@ def build_data():
     print(f"Generated characters_lite.json with {len(lite_data)} entries.")
     print(f"Generated {len(lite_data)} individual character files in {chars_dir}")
 
+    # 清理 chars/ 下不在本次 lite_data 中的过期孤立文件
+    removed_stale = 0
+    for fname in os.listdir(chars_dir):
+        if fname.endswith('.json') and os.path.splitext(fname)[0] not in lite_data:
+            os.remove(os.path.join(chars_dir, fname))
+            removed_stale += 1
+    if removed_stale:
+        print(f"Removed {removed_stale} stale files from {chars_dir}")
+
     # Copy relations.json
     relations_src = os.path.join(_PROJECT_DIR, 'taro-app/src/data/relations.json')
     if os.path.exists(relations_src):
@@ -357,6 +366,15 @@ def build_data():
             print(f"  {i+1}. {fac['name']} (score={fac.get('score',0)}, members={fac.get('member_count',0)}, type={fac.get('type','')})")
     else:
         print(f"Warning: {factions_src} not found, skipping factions.")
+
+    try:
+        try:
+            from scripts.build_manifest import build_manifest
+        except ImportError:
+            from build_manifest import build_manifest
+        build_manifest(DIST_DIR)
+    except Exception as e:
+        print(f"Warning: failed to update manifest.json: {e}")
 
 
 if __name__ == "__main__":

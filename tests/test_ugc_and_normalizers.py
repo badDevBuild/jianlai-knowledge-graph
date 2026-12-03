@@ -22,8 +22,10 @@ os.environ.setdefault("ADMIN_TOKEN", "test-admin-token")
 os.environ["UGC_DIR"] = _IMPORT_TMP_DIR.name
 
 import api_ugc  # noqa: E402
+import build_manifest  # noqa: E402
 import character_merger  # noqa: E402
 import relation_normalizer  # noqa: E402
+import review_ugc  # noqa: E402
 
 VALID_PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
 
@@ -231,6 +233,120 @@ def test_rate_limit_10_per_openid(ugc_env):
     assert resp_other.status_code == 200
 
 
+def test_my_submissions_filters_sanitizes_and_orders(ugc_env):
+    client, db_path, _ = ugc_env
+
+    # Insert records for two different openids (mix text and image)
+    r1 = client.post(
+        "/jianlai/api/ugc/submit_text",
+        json={
+            "openid": "dev_query_user",
+            "entry_name": "齐静春",
+            "entry_type": "人物",
+            "suggestion_type": "内容补充",
+            "field": "bio",
+            "content": "最早一条",
+        },
+    )
+    assert r1.status_code == 200
+    id1 = r1.json()["id"]
+
+    r2 = client.post(
+        "/jianlai/api/ugc/upload_image",
+        data={
+            "openid": "dev_query_user",
+            "entry_name": "林嵯峨",
+            "entry_type": "人物",
+            "suggestion_type": "精准报错",
+            "field": "cultivation",
+            "content": "佐证图",
+        },
+        files={"file": ("proof.png", VALID_PNG_BYTES, "image/png")},
+    )
+    assert r2.status_code == 200
+    id2 = r2.json()["id"]
+
+    r3 = client.post(
+        "/jianlai/api/ugc/submit_text",
+        json={
+            "openid": "dev_query_user",
+            "entry_name": "飞剑初一",
+            "entry_type": "法宝",
+            "suggestion_type": "精准报错",
+            "field": "provenance",
+            "content": "最新一条",
+        },
+    )
+    assert r3.status_code == 200
+    id3 = r3.json()["id"]
+
+    r_other = client.post(
+        "/jianlai/api/ugc/submit_text",
+        json={
+            "openid": "dev_another_user",
+            "entry_name": "陆台",
+            "suggestion_type": "内容补充",
+            "content": "不应返回",
+        },
+    )
+    assert r_other.status_code == 200
+
+    # Set explicit distinct created_at timestamps to verify created_at DESC ordering
+    conn = sqlite3.connect(db_path)
+    conn.execute("UPDATE submissions SET created_at = '2026-12-01 10:00:00', status = 'approved' WHERE id = ?", (id1,))
+    conn.execute("UPDATE submissions SET created_at = '2026-12-02 10:00:00', status = 'rejected' WHERE id = ?", (id2,))
+    conn.execute("UPDATE submissions SET created_at = '2026-12-03 10:00:00' WHERE id = ?", (id3,))
+    conn.commit()
+    conn.close()
+
+    resp = client.get("/jianlai/api/ugc/my_submissions", params={"openid": "dev_query_user", "limit": 20})
+    assert resp.status_code == 200
+    items = resp.json()
+    assert len(items) == 3
+    assert [it["id"] for it in items] == [id3, id2, id1]
+
+    expected_keys = {
+        "id",
+        "entry_name",
+        "entry_type",
+        "suggestion_type",
+        "field",
+        "content",
+        "status",
+        "has_image",
+        "created_at",
+    }
+    for it in items:
+        assert set(it.keys()) == expected_keys
+        assert "openid" not in it
+        assert "image_path" not in it
+
+    assert items[0]["has_image"] is False and items[0]["status"] == "pending"
+    assert items[1]["has_image"] is True and items[1]["status"] == "rejected"
+    assert items[2]["has_image"] is False and items[2]["status"] == "approved"
+
+    # Limit param caps returned rows
+    resp_limited = client.get("/jianlai/api/ugc/my_submissions", params={"openid": "dev_query_user", "limit": 2})
+    assert resp_limited.status_code == 200
+    assert [it["id"] for it in resp_limited.json()] == [id3, id2]
+
+    # Invalid query params rejected
+    assert client.get("/jianlai/api/ugc/my_submissions", params={"openid": "ab"}).status_code == 422
+    assert client.get("/jianlai/api/ugc/my_submissions", params={"openid": "dev_query_user", "limit": 51}).status_code == 422
+
+
+def test_review_ugc_should_replace_avatar():
+    assert review_ugc.should_replace_avatar("avatar") is True
+    assert review_ugc.should_replace_avatar("image") is True
+    assert review_ugc.should_replace_avatar(" Avatar ") is True
+    assert review_ugc.should_replace_avatar("IMAGE") is True
+    assert review_ugc.should_replace_avatar("cultivation") is False
+    assert review_ugc.should_replace_avatar("bio") is False
+    assert review_ugc.should_replace_avatar("通用") is False
+    assert review_ugc.should_replace_avatar("") is False
+    assert review_ugc.should_replace_avatar(None) is False
+
+
 def test_character_merger_aliases_and_merge():
     assert character_merger.get_canonical_name("陈浊流") == "陈平安"
     assert character_merger.get_canonical_name("绣虎") == "崔瀺"
@@ -292,3 +408,51 @@ def test_relation_normalizer_core():
     assert "师徒" in categories and "其他" in categories
     assert relation_normalizer.get_category_color("师徒").startswith("#")
     assert relation_normalizer.get_category_color("不存在类别") == categories["其他"]["color"]
+
+
+def test_build_manifest_generates_stats_and_hashes(tmp_path):
+    import hashlib
+    import json
+
+    dist_dir = tmp_path / "dist"
+    dist_dir.mkdir()
+    sample_payloads = {
+        "characters_lite.json": {"陈平安": {}, "宁姚": {}},
+        "characters_top.json": [{"name": "陈平安"}],
+        "factions.json": {"落魄山": {}, "大骊": {}, "白玉京": {}},
+        "graph_layout.json": {"factions": []},
+        "items.json": {"初一": {}},
+        "items_lite.json": {"初一": {}, "十五": {}, "养剑葫芦": {}, "长生桥": {}},
+        "locations.json": {"骊珠洞天": {}},
+        "quotes.json": [{"content": "q1"}, {"content": "q2"}, {"content": "q3"}, {"content": "q4"}, {"content": "q5"}],
+        "quotes_top.json": [{"content": "q1"}],
+        "relations.json": [{"source": "A", "target": "B"}, {"source": "B", "target": "C"}],
+        "search_index.json": [{"id": "陈平安"}],
+        "timeline.json": [{"id": 1}, {"id": 2}, {"id": 3}],
+    }
+    expected_hashes = {}
+    for fname, payload in sample_payloads.items():
+        fpath = dist_dir / fname
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        fpath.write_bytes(raw)
+        expected_hashes[fname] = hashlib.md5(raw).hexdigest()[:12]
+
+    manifest = build_manifest.build_manifest(str(dist_dir))
+    manifest_file = dist_dir / "manifest.json"
+    assert manifest_file.exists()
+    assert manifest_file.stat().st_size < 1024
+
+    loaded = json.loads(manifest_file.read_text(encoding="utf-8"))
+    assert loaded == manifest
+    assert loaded["version"].endswith("Z") and len(loaded["version"]) == 16
+    assert loaded["updated_at"].endswith("Z")
+    assert loaded["stats"] == {
+        "characters": 2,
+        "factions": 3,
+        "items": 4,
+        "locations": 1,
+        "quotes": 5,
+        "relations": 2,
+        "timeline": 3,
+    }
+    assert loaded["files"] == expected_hashes

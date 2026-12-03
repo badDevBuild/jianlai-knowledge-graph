@@ -55,5 +55,11 @@ def generate_top_characters():
     print(f"  输出: {output_file.name} ({output_size:.1f} KB, {len(top_chars)} 人物)")
     print(f"  压缩比: {output_size/input_size*100:.1f}%")
 
+    try:
+        from scripts.build_manifest import build_manifest
+        build_manifest(str(base_dir / "data/dist"))
+    except Exception as e:
+        print(f"Warning: failed to update manifest.json: {e}")
+
 if __name__ == "__main__":
     generate_top_characters()
