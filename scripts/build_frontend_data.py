@@ -115,15 +115,21 @@ def build_data():
             # V3 新增逻辑：如果不存在 UGC 图，但存在 V3 版构建的 webp 头像，则使用 V3 头像
             # 否则留空，让小程序端通过 useData.ts 自动发起 LOCAL_AVATARS 保底或者动态 UI 姓名图片
             avatar_url = ""
-            img_search = glob.glob(os.path.join(os.path.dirname(__file__), '..', 'taro-app', 'public', 'data', 'img', 'avatars', f"{name}.*"))
-            if img_search:
-                actual_ext = os.path.splitext(img_search[0])[1]
-                avatar_url = f"https://shushu.host/jianlai/img/avatars/{name}{actual_ext}"
-            else:
-                v3_search = glob.glob(os.path.join(os.path.dirname(__file__), '..', 'data', 'dist', 'img', 'avatars', f"{name}.*"))
-                if v3_search:
-                    actual_ext = os.path.splitext(v3_search[0])[1]
-                    avatar_url = f"https://shushu.host/jianlai/data/img/avatars/{name}{actual_ext}"
+            avatar_exts = ['.webp', '.jpg', '.jpeg', '.png']
+            avatar_sources = [
+                (os.path.join(_PROJECT_DIR, 'taro-app', 'public', 'data', 'img', 'avatars'),
+                 "https://shushu.host/jianlai/img/avatars"),
+                (os.path.join(DIST_DIR, 'img', 'avatars'),
+                 "https://shushu.host/jianlai/data/img/avatars"),
+            ]
+            for avatar_dir, url_prefix in avatar_sources:
+                matched_ext = next(
+                    (ext for ext in avatar_exts if os.path.isfile(os.path.join(avatar_dir, f"{name}{ext}"))),
+                    None,
+                )
+                if matched_ext:
+                    avatar_url = f"{url_prefix}/{name}{matched_ext}"
+                    break
 
             raw_quotes = data.get('quotes', [])
             raw_aliases = data.get('aliases', [])

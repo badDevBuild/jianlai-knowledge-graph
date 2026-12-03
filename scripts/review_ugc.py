@@ -8,7 +8,7 @@ from pathlib import Path
 from openai import OpenAI
 
 # ======= API及同步配置 =======
-API_BASE = os.getenv("UGC_API_URL", "http://127.0.0.1:8002/jianlai/api/ugc")
+API_BASE = os.getenv("UGC_API_URL", "http://127.0.0.1:8011/jianlai/api/ugc")
 # [#1] 安全：ADMIN_TOKEN 不再提供默认值
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 if not ADMIN_TOKEN:

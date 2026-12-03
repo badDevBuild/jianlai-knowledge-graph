@@ -36,6 +36,7 @@ chapters/
 
 # === Runtime Data (local only) ===
 scripts/ugc_data/
+scripts/archive/verify_ssh.sh
 *.db
 *.sqlite
 *.sqlite3

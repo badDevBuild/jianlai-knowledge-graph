@@ -91,10 +91,10 @@ python scripts/review_ugc.py
 ### 前端开发
 
 ```bash
-# 微信小程序 (Taro)
+# 微信小程序 (Taro 4.1.9)
 cd taro-app
-pnpm install
-pnpm run build:weapp     # 构建微信小程序
+npm install
+npm run build:weapp     # 构建微信小程序
 ```
 
 ### 已归档的脚本 (在 scripts/archive/)
@@ -225,16 +225,16 @@ API_CONFIGS = [
 
 ### data/dist/ 产物清单
 
-`build_frontend_data.py` 生成并维护以下前端数据文件:
+`build_frontend_data.py`、`generate_top_characters.py` 与 `build_graph_layout.py` 生成并维护以下前端数据文件:
 
 | 文件 | 来源 | 消费者 |
 |------|------|--------|
 | `characters_lite.json` | profiles_v3/ 聚合 | 人物列表 (含 quotes/aliases 数组) |
-| `characters_top.json` | 从 lite 提取 Top20 | 首页热门人物 + 每日金句 |
+| `characters_top.json` | `generate_top_characters.py` 从 lite 提取 Top20 | 首页热门人物 + 每日金句 |
 | `chars/*.json` | profiles_v3/ 完整复制 | 人物详情页 |
 | `quotes.json` | 从 chars/ 聚合 + quote_tags 合并 | 语录库 (含情感标签) |
 | `quotes_top.json` | 从 quotes.json 提取 Top50 | 首页金句快速加载 (含 tags) |
-| `quote_tags.json` | classify_quotes.py 生成 | 金句标签持久化 (build/) |
+| `quote_tags.json` | classify_quotes.py 生成 | 金句标签持久化 (`data/build/`) |
 | `factions.json` | build/ + 预计算 score/members | 势力页 |
 | `locations.json` | build/ 直接复制 | 地点页 |
 | `items.json` | build/ 直接复制 | 法宝图鉴(完整) |
@@ -242,7 +242,13 @@ API_CONFIGS = [
 | `items/*.json` | build/items/ 直接复制 | 法宝详情页 |
 | `search_index.json` | build/ 直接复制 | 全局搜索 |
 | `timeline.json` | build/ 直接复制 | 时间线 |
-| `relations.json` | taro-app/src/data/ 复制 | 关系图谱 |
+| `relations.json` | taro-app/src/data/ 复制 | 关系图谱 (`graph`) |
+| `graph_layout.json` | `build_graph_layout.py` 预计算 (依赖 `dist/factions.json` + `relations.json`) | 关系图谱页 (`graph-spike`) |
+
+**线上静态资源托管分布** (`https://shushu.host/jianlai/` → `/var/www/jianlai/`):
+- `/var/www/jianlai/img/`: `avatars/` (UGC 定制头像)、`items/` (2,300 张法宝图标)、`bg-*.jpg` (背景图如 `bg-bamboo.jpg`、`bg-mountain.jpg`)
+- `/var/www/jianlai/data/img/`: `avatars/` (V3 人物头像库)、`maps/` (世界地图底图)
+- `/var/www/jianlai/data/`: 静态 JSON 数据产物（对应本地 `data/dist/` 顶层 JSON、`chars/`、`items/`）
 
 **热更新**: `review_ugc.py` 审核通过后自动上传上述全局文件 + 变更的个体文件至 CDN。curl 上传带 `--fail` 标志校验 HTTP 状态码。
 
@@ -264,7 +270,7 @@ python generate_top_characters.py
 python scripts/classify_quotes.py
 
 # 5. 前端查看结果
-cd taro-app && pnpm run build:weapp
+cd taro-app && npm run build:weapp
 ```
 
 ### 增量更新流程
@@ -341,10 +347,10 @@ touch openspec/changes/your-proposal-name/tasks.md
 
 ### 微信小程序 (taro-app/)
 
-- **技术**: Taro 3.x
-- **构建命令**: `pnpm run build:weapp`
+- **技术**: Taro 4.1.9 + React 18 + TypeScript
+- **构建命令**: `npm run build:weapp`
 - **开发工具**: 微信开发者工具
-- **页面数**: 18 个页面 + 4 Tab 底部导航（首页/关系图谱/地图/时间线）
+- **页面数**: 18 个页面 + 4 Tab 底部导航（首页 `pages/index/index` / 关系图谱 `pages/graph-spike/index` / 地图 `pages/map/index` / 时间线 `pages/timeline/index`；另保留 `pages/graph/index` 旧版 F6 图谱页）
 
 **已完成功能**（详见 `docs/taro_features.md`）：
 - SEO 动态标题、人物/金句卡片分享
@@ -430,5 +436,5 @@ touch openspec/changes/your-proposal-name/tasks.md
 
 ---
 
-**最后更新**: 2026-03-24
+**最后更新**: 2026-12-03
 **项目路径**: `/Users/shushu/剑来`

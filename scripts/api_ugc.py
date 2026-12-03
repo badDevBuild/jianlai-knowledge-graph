@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from typing import Optional
 
 # 数据库和文件存储路径配置
-UGC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ugc_data')
+UGC_DIR = os.getenv("UGC_DIR") or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ugc_data')
 DB_PATH = os.path.join(UGC_DIR, 'submissions.db')
 IMAGES_DIR = os.path.join(UGC_DIR, 'pending_images')
 
@@ -65,8 +65,9 @@ def get_db():
         conn.close()
 
 # 初始化数据库
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
+def init_db(db_path: Optional[str] = None):
+    target_db = db_path or DB_PATH
+    conn = sqlite3.connect(target_db)
     try:
         cursor = conn.cursor()
         cursor.execute('''
@@ -74,6 +75,7 @@ def init_db():
                 id TEXT PRIMARY KEY,
                 openid TEXT NOT NULL,
                 entry_name TEXT NOT NULL,
+                entry_type TEXT DEFAULT '',
                 suggestion_type TEXT NOT NULL,
                 field TEXT,
                 content TEXT,
@@ -82,6 +84,9 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         ''')
+        cols = {row[1] for row in cursor.execute("PRAGMA table_info(submissions)").fetchall()}
+        if "entry_type" not in cols:
+            cursor.execute("ALTER TABLE submissions ADD COLUMN entry_type TEXT DEFAULT ''")
         conn.commit()
     finally:
         conn.close()
@@ -126,9 +131,9 @@ async def submit_text(request: UGCSubmitRequest):
             raise HTTPException(status_code=429, detail="今日提交次数已达上限")
             
         cursor.execute('''
-            INSERT INTO submissions (id, openid, entry_name, suggestion_type, field, content)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ''', (sub_id, request.openid, request.entry_name, request.suggestion_type, request.field, request.content))
+            INSERT INTO submissions (id, openid, entry_name, entry_type, suggestion_type, field, content)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', (sub_id, request.openid, request.entry_name, request.entry_type or "", request.suggestion_type, request.field, request.content))
         conn.commit()
     finally:
         conn.close()
@@ -139,6 +144,7 @@ async def submit_text(request: UGCSubmitRequest):
 async def upload_image(
     openid: str = Form(...),
     entry_name: str = Form(...),
+    entry_type: str = Form(""),
     suggestion_type: str = Form(...),
     field: str = Form(""),
     content: str = Form(""),
@@ -168,9 +174,9 @@ async def upload_image(
             f.write(content_bytes)
             
         cursor.execute('''
-            INSERT INTO submissions (id, openid, entry_name, suggestion_type, field, content, image_path)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', (sub_id, openid, entry_name, suggestion_type, field, content, file_path))
+            INSERT INTO submissions (id, openid, entry_name, entry_type, suggestion_type, field, content, image_path)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', (sub_id, openid, entry_name, entry_type or "", suggestion_type, field, content, file_path))
         conn.commit()
     finally:
         conn.close()
@@ -310,4 +316,4 @@ async def upload_deploy_zip(
             
     return {"message": "Data zip extracted successfully and deployed!"}
 
-# 本地启动指令：uvicorn api_ugc:app --host 0.0.0.0 --port 8002
+# 本地启动指令：uvicorn api_ugc:app --host 0.0.0.0 --port 8011
